@@ -164,6 +164,7 @@ public class DynamicIslandService extends Service {
 
     @Override
     public void onDestroy() {
+        YouTubeClientHelper.stopAudio(null);
         handler.removeCallbacks(refreshRunnable);
         handler.removeCallbacks(hideToastRunnable);
         if (windowManager != null && overlayView != null) {
