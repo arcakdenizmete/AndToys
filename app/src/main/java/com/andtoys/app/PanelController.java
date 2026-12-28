@@ -4,18 +4,29 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 
 public final class PanelController {
 
@@ -23,7 +34,10 @@ public final class PanelController {
         void onToast(String message);
     }
 
-    private static final String[] TABS = {"Home", "Apps", "Services", "Boost", "Health", "Tweaks"};
+    private static final String[] TABS = {
+            "Home", "Apps", "Services", "Boost", "Health", "Tweaks",
+            "Editor", "Media & YT", "Games"
+    };
 
     private final Context context;
     private final LinearLayout tabBar;
@@ -31,6 +45,17 @@ public final class PanelController {
     private final ToastCallback toastCallback;
     private int currentTab = 0;
     private boolean showSystemApps = false;
+    private final Random random = new Random();
+    private final Handler gameHandler = new Handler(Looper.getMainLooper());
+    private final char[] tttBoard = new char[9];
+    private boolean tttOver = false;
+    private String tttStatusText = "Your turn (X)";
+    private int guessTarget = 42;
+    private int guessTries = 0;
+    private String guessHint = "Guess a number between 1 and 100";
+    private int reactState = 0;
+    private long reactStartMs = 0L;
+    private String reactText = "Tap Start to test reaction speed";
 
     public PanelController(Context context, LinearLayout tabBar, LinearLayout pageContainer, ToastCallback toastCallback) {
         this.context = context;
@@ -93,8 +118,17 @@ public final class PanelController {
             case 4:
                 renderHealth(st);
                 break;
-            default:
+            case 5:
                 renderTweaks(st);
+                break;
+            case 6:
+                renderEditor();
+                break;
+            case 7:
+                renderMediaAndYouTube();
+                break;
+            default:
+                renderGames();
                 break;
         }
     }
@@ -336,6 +370,293 @@ public final class PanelController {
         }));
         profCard.addView(prow);
         pageContainer.addView(profCard);
+    }
+
+    private void renderEditor() {
+        LinearLayout card = makeCard();
+        addTitle(card, "File Editor");
+        addBody(card, "Edit and save notes or text files in app storage.");
+
+        final EditText etName = makeInput("note.txt", "File name (e.g. note.txt)");
+        final EditText etContent = makeInput("", "Type file contents here...");
+        etContent.setMinLines(6);
+        etContent.setGravity(Gravity.TOP | Gravity.START);
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(makeActionBtn("Open", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String fn = etName.getText().toString().trim();
+                if (fn.isEmpty()) fn = "note.txt";
+                File f = fn.startsWith("/") ? new File(fn) : new File(context.getFilesDir(), fn);
+                if (!f.exists()) {
+                    toastCallback.onToast("File not found: " + f.getName());
+                    return;
+                }
+                try (FileInputStream fis = new FileInputStream(f)) {
+                    byte[] data = new byte[(int) Math.min(f.length(), 256 * 1024)];
+                    int n = fis.read(data);
+                    etContent.setText(n > 0 ? new String(data, 0, n, StandardCharsets.UTF_8) : "");
+                    toastCallback.onToast("Opened " + f.getName());
+                } catch (Exception e) {
+                    toastCallback.onToast("Read error: " + e.getMessage());
+                }
+            }
+        }));
+        row.addView(makeActionBtn("Save", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String fn = etName.getText().toString().trim();
+                if (fn.isEmpty()) fn = "note.txt";
+                File f = fn.startsWith("/") ? new File(fn) : new File(context.getFilesDir(), fn);
+                try (FileOutputStream fos = new FileOutputStream(f)) {
+                    fos.write(etContent.getText().toString().getBytes(StandardCharsets.UTF_8));
+                    toastCallback.onToast("Saved " + f.getName());
+                } catch (Exception e) {
+                    toastCallback.onToast("Save error: " + e.getMessage());
+                }
+            }
+        }));
+
+        card.addView(etName);
+        card.addView(row);
+        card.addView(etContent);
+        pageContainer.addView(card);
+    }
+
+    private void renderMediaAndYouTube() {
+        final AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        LinearLayout volCard = makeCard();
+        int cur = am != null ? am.getStreamVolume(AudioManager.STREAM_MUSIC) : 0;
+        int max = am != null ? am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) : 15;
+        int pct = max > 0 ? (cur * 100) / max : 0;
+        addTitle(volCard, "Media Volume: " + pct + "%");
+        addBody(volCard, "Adjust device media volume or mute directly from the Dynamic Island.");
+
+        LinearLayout vrow = new LinearLayout(context);
+        vrow.setOrientation(LinearLayout.HORIZONTAL);
+        vrow.addView(makeActionBtn("Vol -", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0);
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        vrow.addView(makeActionBtn("Vol +", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0);
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        vrow.addView(makeActionBtn("Mute / Unmute", "#B91C1C", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                toastCallback.onToast("Media mute toggled");
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        volCard.addView(vrow);
+        pageContainer.addView(volCard);
+
+        LinearLayout ytCard = makeCard();
+        addTitle(ytCard, "YouTube Client Emulator (ANDROID InnerTube)");
+        addBody(ytCard, "Paste a YouTube URL or Video ID to watch video or stream audio only.");
+        final EditText etYt = makeInput("", "YouTube URL or Video ID (e.g. dQw4w9WgXcQ)");
+        ytCard.addView(etYt);
+
+        LinearLayout yrow = new LinearLayout(context);
+        yrow.setOrientation(LinearLayout.HORIZONTAL);
+        yrow.addView(makeActionBtn("▶ Video", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                YouTubeClientHelper.play(context, etYt.getText().toString(), false, new YouTubeClientHelper.StatusCallback() {
+                    @Override
+                    public void onStatus(String message) {
+                        toastCallback.onToast(message);
+                    }
+                });
+            }
+        }));
+        yrow.addView(makeActionBtn("♫ Audio Only", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                YouTubeClientHelper.play(context, etYt.getText().toString(), true, new YouTubeClientHelper.StatusCallback() {
+                    @Override
+                    public void onStatus(String message) {
+                        toastCallback.onToast(message);
+                    }
+                });
+            }
+        }));
+        yrow.addView(makeActionBtn("■ Stop", "#B91C1C", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                YouTubeClientHelper.stopAudio(new YouTubeClientHelper.StatusCallback() {
+                    @Override
+                    public void onStatus(String message) {
+                        toastCallback.onToast(message);
+                    }
+                });
+            }
+        }));
+        ytCard.addView(yrow);
+        pageContainer.addView(ytCard);
+    }
+
+    private char checkTttWinner() {
+        int[][] lines = {{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
+        for (int[] l : lines) {
+            if (tttBoard[l[0]] != 0 && tttBoard[l[0]] == tttBoard[l[1]] && tttBoard[l[0]] == tttBoard[l[2]]) {
+                return tttBoard[l[0]];
+            }
+        }
+        return 0;
+    }
+
+    private void renderGames() {
+        /* 1. Tic-Tac-Toe (XOX) */
+        LinearLayout tCard = makeCard();
+        addTitle(tCard, "Tic-Tac-Toe (XOX) — " + tttStatusText);
+        GridLayout grid = new GridLayout(context);
+        grid.setColumnCount(3);
+        grid.setRowCount(3);
+        for (int i = 0; i < 9; i++) {
+            final int idx = i;
+            Button cell = new Button(context);
+            cell.setText(tttBoard[idx] == 0 ? " " : String.valueOf(tttBoard[idx]));
+            cell.setTextColor(Color.WHITE);
+            cell.setBackgroundColor(Color.parseColor("#232736"));
+            GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
+            glp.width = dp(60);
+            glp.height = dp(44);
+            glp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            cell.setLayoutParams(glp);
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (tttOver || tttBoard[idx] != 0) return;
+                    tttBoard[idx] = 'X';
+                    if (checkTttWinner() == 'X') {
+                        tttOver = true;
+                        tttStatusText = "You Win! 🎉";
+                    } else {
+                        int[] empty = new int[9];
+                        int ec = 0;
+                        for (int k = 0; k < 9; k++) if (tttBoard[k] == 0) empty[ec++] = k;
+                        if (ec == 0) {
+                            tttOver = true;
+                            tttStatusText = "Draw!";
+                        } else {
+                            tttBoard[empty[random.nextInt(ec)]] = 'O';
+                            if (checkTttWinner() == 'O') {
+                                tttOver = true;
+                                tttStatusText = "CPU Wins!";
+                            }
+                        }
+                    }
+                    render(SystemStatsHelper.collect(context));
+                }
+            });
+            grid.addView(cell);
+        }
+        tCard.addView(grid);
+        tCard.addView(makeActionBtn("Reset XOX", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                for (int i = 0; i < 9; i++) tttBoard[i] = 0;
+                tttOver = false;
+                tttStatusText = "Your turn (X)";
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        pageContainer.addView(tCard);
+
+        /* 2. Number Guess (1-100) */
+        LinearLayout gCard = makeCard();
+        addTitle(gCard, "Number Guess (1–100)");
+        addBody(gCard, guessHint);
+        final EditText etGuess = makeInput("", "Enter 1 - 100");
+        gCard.addView(etGuess);
+        gCard.addView(makeActionBtn("Guess", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    int val = Integer.parseInt(etGuess.getText().toString().trim());
+                    guessTries++;
+                    if (val == guessTarget) {
+                        guessHint = "Correct! " + val + " in " + guessTries + " tries! New number ready.";
+                        guessTarget = random.nextInt(100) + 1;
+                        guessTries = 0;
+                    } else if (val < guessTarget) {
+                        guessHint = "Too LOW ↑ (Tries: " + guessTries + ")";
+                    } else {
+                        guessHint = "Too HIGH ↓ (Tries: " + guessTries + ")";
+                    }
+                } catch (Exception e) {
+                    guessHint = "Enter a valid number 1–100";
+                }
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        pageContainer.addView(gCard);
+
+        /* 3. Reaction Speed Test */
+        LinearLayout rCard = makeCard();
+        addTitle(rCard, "Reaction Speed Test");
+        addBody(rCard, reactText);
+        String rLabel = reactState == 0 ? "Start Test" : (reactState == 1 ? "Wait for Green..." : "TAP NOW! 🟢");
+        String rBg = reactState == 2 ? "#16A34A" : "#2563EB";
+        rCard.addView(makeActionBtn(rLabel, rBg, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (reactState == 0) {
+                    reactState = 1;
+                    reactText = "Hold steady...";
+                    render(SystemStatsHelper.collect(context));
+                    gameHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (reactState == 1) {
+                                reactState = 2;
+                                reactStartMs = SystemClock.elapsedRealtime();
+                                reactText = "GO! Tap immediately!";
+                                render(SystemStatsHelper.collect(context));
+                            }
+                        }
+                    }, 1200 + random.nextInt(1800));
+                } else if (reactState == 1) {
+                    reactState = 0;
+                    reactText = "Too early! Try again.";
+                    render(SystemStatsHelper.collect(context));
+                } else {
+                    long ms = SystemClock.elapsedRealtime() - reactStartMs;
+                    reactState = 0;
+                    reactText = "Reaction Time: " + ms + " ms ⚡";
+                    render(SystemStatsHelper.collect(context));
+                }
+            }
+        }));
+        pageContainer.addView(rCard);
+    }
+
+    private EditText makeInput(String initial, String hint) {
+        EditText et = new EditText(context);
+        et.setText(initial);
+        et.setHint(hint);
+        et.setTextColor(Color.WHITE);
+        et.setHintTextColor(Color.parseColor("#6B7280"));
+        et.setBackgroundColor(Color.parseColor("#11131B"));
+        et.setTextSize(12f);
+        et.setPadding(dp(8), dp(6), dp(8), dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(4);
+        et.setLayoutParams(lp);
+        return et;
     }
 
     private void addMetricCard(String title, String value, String sub, int progress) {
