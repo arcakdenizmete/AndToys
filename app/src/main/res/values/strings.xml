@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AndToys</string>
+    <string name="island_title">◆ AndToys</string>
+    <string name="start_island">Launch Dynamic Island</string>
+    <string name="stop_island">Stop Dynamic Island</string>
+    <string name="grant_overlay">Grant Overlay Permission</string>
+    <string name="close_island_desc">Close AndToys Dynamic Island</string>
+</resources>
