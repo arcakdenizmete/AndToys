@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -56,6 +57,8 @@ public final class PanelController {
     private int reactState = 0;
     private long reactStartMs = 0L;
     private String reactText = "Tap Start to test reaction speed";
+    private List<YouTubeClientHelper.YtItem> ytFeed = new ArrayList<>();
+    private String ytLastVideoId = null;
 
     public PanelController(Context context, LinearLayout tabBar, LinearLayout pageContainer, ToastCallback toastCallback) {
         this.context = context;
@@ -462,10 +465,61 @@ public final class PanelController {
         pageContainer.addView(volCard);
 
         LinearLayout ytCard = makeCard();
-        addTitle(ytCard, "YouTube Player (Real yt-dlp + ANDROID Client)");
-        addBody(ytCard, "Enter a YouTube URL, Video ID, or song/video name to watch or listen.");
-        final EditText etYt = makeInput("", "URL, Video ID, or search (e.g. lofi hip hop)");
+        addTitle(ytCard, "YouTube Engine (Home, Search, Recommended & yt-dlp)");
+        addBody(ytCard, "Search videos, browse Home Feed or Recommended, and play Video or Music.");
+        final EditText etYt = makeInput("", "Search YouTube, paste URL, or Video ID...");
         ytCard.addView(etYt);
+
+        LinearLayout discRow = new LinearLayout(context);
+        discRow.setOrientation(LinearLayout.HORIZONTAL);
+        discRow.addView(makeActionBtn("🔍 Search", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String q = etYt.getText().toString().trim();
+                if (q.isEmpty()) {
+                    toastCallback.onToast("Enter a search query first");
+                    return;
+                }
+                toastCallback.onToast("Searching YouTube...");
+                YouTubeClientHelper.fetchSearch(q, new YouTubeClientHelper.ListCallback() {
+                    @Override
+                    public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
+                        ytFeed = items;
+                        toastCallback.onToast(statusMsg);
+                        render(SystemStatsHelper.collect(context));
+                    }
+                });
+            }
+        }));
+        discRow.addView(makeActionBtn("🏠 Home", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toastCallback.onToast("Loading Home Feed...");
+                YouTubeClientHelper.fetchHomeFeed(new YouTubeClientHelper.ListCallback() {
+                    @Override
+                    public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
+                        ytFeed = items;
+                        toastCallback.onToast(statusMsg);
+                        render(SystemStatsHelper.collect(context));
+                    }
+                });
+            }
+        }));
+        discRow.addView(makeActionBtn("✨ Recs", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toastCallback.onToast("Loading Recommended...");
+                YouTubeClientHelper.fetchRecommended(ytLastVideoId, new YouTubeClientHelper.ListCallback() {
+                    @Override
+                    public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
+                        ytFeed = items;
+                        toastCallback.onToast(statusMsg);
+                        render(SystemStatsHelper.collect(context));
+                    }
+                });
+            }
+        }));
+        ytCard.addView(discRow);
 
         LinearLayout yrow = new LinearLayout(context);
         yrow.setOrientation(LinearLayout.HORIZONTAL);
@@ -480,7 +534,7 @@ public final class PanelController {
                 });
             }
         }));
-        yrow.addView(makeActionBtn("♫ Audio Only", "#232736", new View.OnClickListener() {
+        yrow.addView(makeActionBtn("♫ Music", "#232736", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 YouTubeClientHelper.play(context, etYt.getText().toString(), true, new YouTubeClientHelper.StatusCallback() {
@@ -504,6 +558,55 @@ public final class PanelController {
         }));
         ytCard.addView(yrow);
         pageContainer.addView(ytCard);
+
+        for (final YouTubeClientHelper.YtItem item : ytFeed) {
+            LinearLayout vCard = makeCard();
+            addTitle(vCard, item.title);
+            addBody(vCard, item.channel + " · " + item.duration);
+            LinearLayout act = new LinearLayout(context);
+            act.setOrientation(LinearLayout.HORIZONTAL);
+            act.addView(makeActionBtn("▶ Video", "#2563EB", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ytLastVideoId = item.id;
+                    YouTubeClientHelper.play(context, item.id, false, new YouTubeClientHelper.StatusCallback() {
+                        @Override
+                        public void onStatus(String message) {
+                            toastCallback.onToast(message);
+                        }
+                    });
+                }
+            }));
+            act.addView(makeActionBtn("♫ Music", "#232736", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ytLastVideoId = item.id;
+                    YouTubeClientHelper.play(context, item.id, true, new YouTubeClientHelper.StatusCallback() {
+                        @Override
+                        public void onStatus(String message) {
+                            toastCallback.onToast(message);
+                        }
+                    });
+                }
+            }));
+            act.addView(makeActionBtn("✨ Related", "#232736", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    ytLastVideoId = item.id;
+                    toastCallback.onToast("Loading related videos...");
+                    YouTubeClientHelper.fetchRecommended(item.id, new YouTubeClientHelper.ListCallback() {
+                        @Override
+                        public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
+                            ytFeed = items;
+                            toastCallback.onToast(statusMsg);
+                            render(SystemStatsHelper.collect(context));
+                        }
+                    });
+                }
+            }));
+            vCard.addView(act);
+            pageContainer.addView(vCard);
+        }
     }
 
     private char checkTttWinner() {
