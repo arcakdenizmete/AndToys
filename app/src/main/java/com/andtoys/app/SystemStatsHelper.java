@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Environment;
@@ -15,34 +18,44 @@ import android.os.SystemClock;
 import android.provider.Settings;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 public final class SystemStatsHelper {
 
     public static final class DeviceStats {
+        public int healthScore;
         public double ramUsedGb;
         public double ramTotalGb;
         public int ramPercent;
+        public boolean lowMemory;
         public double storageUsedGb;
         public double storageTotalGb;
         public int storagePercent;
         public int batteryPercent;
         public float batteryTempC;
+        public int batteryVoltageMv;
         public boolean batteryCharging;
         public String batteryHealth;
         public String thermalStatus;
+        public String networkType;
         public String uptime;
         public String androidVersion;
         public String deviceModel;
+        public String hardwareSoc;
         public int cpuCores;
         public boolean powerSaveMode;
         public float windowAnimScale;
         public float transitionAnimScale;
         public float animatorScale;
+        public int screenTimeoutSec;
+        public boolean autoRotate;
     }
 
     public static final class AppItem {
@@ -72,6 +85,7 @@ public final class SystemStatsHelper {
             long used = Math.max(0L, mi.totalMem - mi.availMem);
             st.ramUsedGb = used / gib;
             st.ramPercent = mi.totalMem > 0 ? (int) ((used * 100L) / mi.totalMem) : 0;
+            st.lowMemory = mi.lowMemory;
         }
 
         StatFs statFs = new StatFs(Environment.getDataDirectory().getPath());
@@ -90,6 +104,7 @@ public final class SystemStatsHelper {
             st.batteryPercent = (level >= 0 && scale > 0) ? (level * 100) / scale : 0;
             int tempTenths = batIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
             st.batteryTempC = tempTenths / 10.0f;
+            st.batteryVoltageMv = batIntent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
             int status = batIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             st.batteryCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
                     || status == BatteryManager.BATTERY_STATUS_FULL;
@@ -110,28 +125,62 @@ public final class SystemStatsHelper {
             st.thermalStatus = "Unknown";
         }
 
+        st.networkType = detectNetworkType(context);
+
         long secs = SystemClock.elapsedRealtime() / 1000L;
         long h = secs / 3600L;
         long m = (secs % 3600L) / 60L;
         st.uptime = String.format(Locale.US, "%dh %dm", h, m);
         st.androidVersion = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
         st.deviceModel = Build.MANUFACTURER + " " + Build.MODEL;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            st.hardwareSoc = Build.SOC_MODEL + " (" + Build.HARDWARE + ")";
+        } else {
+            st.hardwareSoc = Build.HARDWARE + " / " + Build.BOARD;
+        }
         st.cpuCores = Runtime.getRuntime().availableProcessors();
 
         st.windowAnimScale = getGlobalFloat(context, Settings.Global.WINDOW_ANIMATION_SCALE, 1.0f);
         st.transitionAnimScale = getGlobalFloat(context, Settings.Global.TRANSITION_ANIMATION_SCALE, 1.0f);
         st.animatorScale = getGlobalFloat(context, Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
+        st.screenTimeoutSec = Settings.System.getInt(context.getContentResolver(),
+                Settings.System.SCREEN_OFF_TIMEOUT, 30000) / 1000;
+        st.autoRotate = Settings.System.getInt(context.getContentResolver(),
+                Settings.System.ACCELEROMETER_ROTATION, 0) == 1;
+
+        /* Wintoys-style Performance / Health Score (0-100) */
+        int score = 100;
+        if (st.ramPercent > 85) score -= 20;
+        else if (st.ramPercent > 70) score -= 10;
+        if (st.storagePercent > 90) score -= 20;
+        else if (st.storagePercent > 80) score -= 10;
+        if (st.batteryTempC > 42.0f) score -= 15;
+        if (st.lowMemory) score -= 15;
+        st.healthScore = Math.max(10, score);
 
         return st;
     }
 
-    public static List<AppItem> listInstalledApps(Context context, boolean includeSystem) {
+    private static String detectNetworkType(Context context) {
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return "Unknown";
+        Network net = cm.getActiveNetwork();
+        if (net == null) return "Offline";
+        NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+        if (caps == null) return "Offline";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "Cellular";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+        return "Connected";
+    }
+
+    public static List<AppItem> listInstalledApps(Context context, boolean systemOnly) {
         PackageManager pm = context.getPackageManager();
         List<ApplicationInfo> raw = pm.getInstalledApplications(PackageManager.GET_META_DATA);
         List<AppItem> result = new ArrayList<>();
         for (ApplicationInfo ai : raw) {
             boolean isSys = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            if (!includeSystem && isSys) {
+            if (systemOnly != isSys) {
                 continue;
             }
             CharSequence lbl = pm.getApplicationLabel(ai);
@@ -152,6 +201,39 @@ public final class SystemStatsHelper {
             return 0L;
         }
         return deleteChildren(cacheDir);
+    }
+
+    public static String exportProfile(Context context, DeviceStats st) {
+        File out = new File(context.getFilesDir(), "andtoys_profile.properties");
+        Properties props = new Properties();
+        props.setProperty("device", st.deviceModel);
+        props.setProperty("window_anim_scale", String.valueOf(st.windowAnimScale));
+        props.setProperty("transition_anim_scale", String.valueOf(st.transitionAnimScale));
+        props.setProperty("animator_scale", String.valueOf(st.animatorScale));
+        props.setProperty("screen_timeout_sec", String.valueOf(st.screenTimeoutSec));
+        props.setProperty("auto_rotate", String.valueOf(st.autoRotate));
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            props.store(fos, "AndToys Configuration Profile");
+            return "Profile saved: " + out.getName();
+        } catch (Exception e) {
+            return "Export failed: " + e.getMessage();
+        }
+    }
+
+    public static String inspectSavedProfile(Context context) {
+        File in = new File(context.getFilesDir(), "andtoys_profile.properties");
+        if (!in.exists()) {
+            return "No saved profile found yet";
+        }
+        Properties props = new Properties();
+        try (FileInputStream fis = new FileInputStream(in)) {
+            props.load(fis);
+            return "Saved profile (" + props.getProperty("device", "Device")
+                    + "): anim=" + props.getProperty("window_anim_scale", "1.0")
+                    + "x, timeout=" + props.getProperty("screen_timeout_sec", "30") + "s";
+        } catch (Exception e) {
+            return "Could not read profile";
+        }
     }
 
     private static long deleteChildren(File dir) {
