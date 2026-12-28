@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -32,7 +33,7 @@ public class DynamicIslandService extends Service {
     private View overlayView;
     private View expandedPanel;
     private TextView statsView;
-    private TextView chevronView;
+    private ImageView chevronView;
     private TextView toastView;
     private PanelController panelController;
     private boolean expanded = false;
@@ -72,8 +73,8 @@ public class DynamicIslandService extends Service {
         }
         Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_andtoys)
-                .setContentTitle("AndToys Dynamic Island")
-                .setContentText("Tap the top Dynamic Island for menu, or tap the red circle to close.")
+                .setContentTitle("AndToys")
+                .setContentText("Active")
                 .setOngoing(true)
                 .build();
         startForeground(NOTIF_ID, notif);
@@ -87,7 +88,7 @@ public class DynamicIslandService extends Service {
         View redCloseDot = overlayView.findViewById(R.id.btn_red_close_dot);
         expandedPanel = overlayView.findViewById(R.id.expanded_panel);
         statsView = overlayView.findViewById(R.id.tv_island_stats);
-        chevronView = overlayView.findViewById(R.id.tv_island_chevron);
+        chevronView = overlayView.findViewById(R.id.iv_island_chevron);
         toastView = overlayView.findViewById(R.id.tv_panel_toast);
         LinearLayout tabBar = overlayView.findViewById(R.id.tab_bar);
         LinearLayout pageContainer = overlayView.findViewById(R.id.page_container);
@@ -140,7 +141,7 @@ public class DynamicIslandService extends Service {
     private void toggleMenu() {
         expanded = !expanded;
         expandedPanel.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        chevronView.setText(expanded ? "▴" : "▾");
+        chevronView.setImageResource(expanded ? R.drawable.ic_chevron_up : R.drawable.ic_chevron_down);
         if (expanded) {
             layoutParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
             panelController.render(SystemStatsHelper.collect(this));
