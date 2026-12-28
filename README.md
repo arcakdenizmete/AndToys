@@ -7,13 +7,13 @@
 - **Tap the Dynamic Island**: Expands/collapses the full 6-section Wintoys-style Android control center directly beneath the island.
 - **Tap the Red Circle (`#FF3B30`) on the Dynamic Island**: Immediately closes the Dynamic Island overlay and stops the service cleanly.
 
-## Features (All 6 Wintoys Sections)
-1. **Home** — Live RAM, Internal Storage, Battery level/temperature/health, CPU cores, Android version, device model, and uptime.
-2. **Apps** — Browse user-installed apps, launch them directly, or jump to App Info / Uninstall.
-3. **Services** — Quick management for Running/Background apps, Battery Optimization (Doze), Accessibility Services, and Notification Listeners.
-4. **Boost** — Inspect Window/Transition/Animator animation scales, trigger runtime memory trim, and jump to Battery Saver & Developer Options.
-5. **Health** — Thermal status monitor (`PowerManager`), Battery health diagnostics, app cache cleaner, and Storage Manager.
-6. **Tweaks** — Direct controls for Display & Dark Theme, Private DNS & Network, Privacy & Permissions, and System Tweaks.
+## Full Wintoys Feature Parity (All 6 Sections)
+1. **Home** — Dynamic **Performance & Health Score (0–100)**, live RAM/Storage/Battery (temp, voltage, health), Network type, SoC/Hardware, CPU cores, Android version, and uptime.
+2. **Apps** — Switch between **User Apps** and **System / Bloatware Apps**, launch apps, open App Info, or **Uninstall** directly.
+3. **Services** — Manage Running & Background Apps, Battery Optimization (Doze), Usage Access, Accessibility Services, and Notification Listeners.
+4. **Boost** — Inspect Window/Transition/Animator animation scales, Low RAM state, Battery Saver status, trigger runtime Memory Trim, and open Developer Options.
+5. **Health** — Thermal & Battery Voltage/Health diagnostics, Network status, App Cache Cleaner, Storage Manager, and **System Update Check**.
+6. **Tweaks** — Display & Screen Timeout/Auto-Rotate status, Private DNS (DoT), Privacy Dashboard, and **Configuration Profile Export / Inspect**.
 
 ## Build
 Open in Android Studio (JDK 17, Android SDK 34) or build via Gradle:
@@ -23,7 +23,7 @@ gradle assembleDebug
 GitHub Actions automatically builds `AndToys-debug-apk` on every push to `main`.
 
 ## Companion Project
-Looking for Linux? Check out **LinToys** (Pure C + GTK3 & Qt6).
+Looking for Linux? Check out **LinToys** (Pure C + GTK3 & Qt6): https://github.com/arcakdenizmete/LinToys
 
 ## License
 MIT
