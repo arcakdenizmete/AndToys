@@ -7,23 +7,28 @@
     android:orientation="vertical"
     android:padding="24dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="40dp"
-        android:text="@string/island_title"
-        android:textColor="@color/text_primary"
-        android:textSize="30sp"
-        android:textStyle="bold" />
+        android:layout_marginTop="44dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="center"
-        android:text="Wintoys for Android — Pure Java\nTap the top Dynamic Island for menu, tap the red circle to close."
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_logo" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/island_title"
+            android:textColor="@color/text_primary"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -37,7 +42,7 @@
             android:id="@+id/tv_permission_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Overlay permission: Checking..."
+            android:text="Overlay: Checking"
             android:textColor="@color/text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
