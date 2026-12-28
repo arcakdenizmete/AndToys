@@ -37,7 +37,7 @@ public final class PanelController {
 
     private static final String[] TABS = {
             "Home", "Apps", "Services", "Boost", "Health", "Tweaks",
-            "Editor", "Media & YT", "Games"
+            "Editor", "Media", "Games"
     };
 
     private final Context context;
@@ -151,8 +151,8 @@ public final class PanelController {
                 String.format(Locale.US, "%.1f / %.1f GB used", st.storageUsedGb, st.storageTotalGb),
                 st.storagePercent);
         addMetricCard("Battery",
-                st.batteryPercent + "%" + (st.batteryCharging ? " ⚡" : ""),
-                String.format(Locale.US, "%.1f°C · %dmV · Health: %s",
+                st.batteryPercent + "%" + (st.batteryCharging ? " (Charging)" : ""),
+                String.format(Locale.US, "%.1f°C · %dmV · %s",
                         st.batteryTempC, st.batteryVoltageMv, st.batteryHealth),
                 st.batteryPercent);
 
@@ -465,22 +465,21 @@ public final class PanelController {
         pageContainer.addView(volCard);
 
         LinearLayout ytCard = makeCard();
-        addTitle(ytCard, "YouTube Engine (Home, Search, Recommended & yt-dlp)");
-        addBody(ytCard, "Search videos, browse Home Feed or Recommended, and play Video or Music.");
-        final EditText etYt = makeInput("", "Search YouTube, paste URL, or Video ID...");
+        addTitle(ytCard, "YouTube");
+        final EditText etYt = makeInput("", "Search or URL");
         ytCard.addView(etYt);
 
         LinearLayout discRow = new LinearLayout(context);
         discRow.setOrientation(LinearLayout.HORIZONTAL);
-        discRow.addView(makeActionBtn("🔍 Search", "#2563EB", new View.OnClickListener() {
+        discRow.addView(makeIconActionBtn(R.drawable.ic_search, "Search", "#2563EB", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String q = etYt.getText().toString().trim();
                 if (q.isEmpty()) {
-                    toastCallback.onToast("Enter a search query first");
+                    toastCallback.onToast("Enter a search query");
                     return;
                 }
-                toastCallback.onToast("Searching YouTube...");
+                toastCallback.onToast("Searching...");
                 YouTubeClientHelper.fetchSearch(q, new YouTubeClientHelper.ListCallback() {
                     @Override
                     public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
@@ -491,10 +490,10 @@ public final class PanelController {
                 });
             }
         }));
-        discRow.addView(makeActionBtn("🏠 Home", "#232736", new View.OnClickListener() {
+        discRow.addView(makeIconActionBtn(R.drawable.ic_home, "Home", "#232736", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                toastCallback.onToast("Loading Home Feed...");
+                toastCallback.onToast("Loading Home...");
                 YouTubeClientHelper.fetchHomeFeed(new YouTubeClientHelper.ListCallback() {
                     @Override
                     public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
@@ -505,10 +504,10 @@ public final class PanelController {
                 });
             }
         }));
-        discRow.addView(makeActionBtn("✨ Recs", "#232736", new View.OnClickListener() {
+        discRow.addView(makeIconActionBtn(R.drawable.ic_related, "Related", "#232736", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                toastCallback.onToast("Loading Recommended...");
+                toastCallback.onToast("Loading Related...");
                 YouTubeClientHelper.fetchRecommended(ytLastVideoId, new YouTubeClientHelper.ListCallback() {
                     @Override
                     public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
@@ -523,7 +522,7 @@ public final class PanelController {
 
         LinearLayout yrow = new LinearLayout(context);
         yrow.setOrientation(LinearLayout.HORIZONTAL);
-        yrow.addView(makeActionBtn("▶ Video", "#2563EB", new View.OnClickListener() {
+        yrow.addView(makeIconActionBtn(R.drawable.ic_play, "Video", "#2563EB", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 YouTubeClientHelper.play(context, etYt.getText().toString(), false, new YouTubeClientHelper.StatusCallback() {
@@ -534,7 +533,7 @@ public final class PanelController {
                 });
             }
         }));
-        yrow.addView(makeActionBtn("♫ Music", "#232736", new View.OnClickListener() {
+        yrow.addView(makeIconActionBtn(R.drawable.ic_music, "Music", "#232736", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 YouTubeClientHelper.play(context, etYt.getText().toString(), true, new YouTubeClientHelper.StatusCallback() {
@@ -545,7 +544,7 @@ public final class PanelController {
                 });
             }
         }));
-        yrow.addView(makeActionBtn("■ Stop", "#B91C1C", new View.OnClickListener() {
+        yrow.addView(makeIconActionBtn(R.drawable.ic_stop, "Stop", "#B91C1C", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 YouTubeClientHelper.stopAudio(new YouTubeClientHelper.StatusCallback() {
@@ -565,7 +564,7 @@ public final class PanelController {
             addBody(vCard, item.channel + " · " + item.duration);
             LinearLayout act = new LinearLayout(context);
             act.setOrientation(LinearLayout.HORIZONTAL);
-            act.addView(makeActionBtn("▶ Video", "#2563EB", new View.OnClickListener() {
+            act.addView(makeIconActionBtn(R.drawable.ic_play, "Video", "#2563EB", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     ytLastVideoId = item.id;
@@ -577,7 +576,7 @@ public final class PanelController {
                     });
                 }
             }));
-            act.addView(makeActionBtn("♫ Music", "#232736", new View.OnClickListener() {
+            act.addView(makeIconActionBtn(R.drawable.ic_music, "Music", "#232736", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     ytLastVideoId = item.id;
@@ -589,11 +588,11 @@ public final class PanelController {
                     });
                 }
             }));
-            act.addView(makeActionBtn("✨ Related", "#232736", new View.OnClickListener() {
+            act.addView(makeIconActionBtn(R.drawable.ic_related, "Related", "#232736", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     ytLastVideoId = item.id;
-                    toastCallback.onToast("Loading related videos...");
+                    toastCallback.onToast("Loading related...");
                     YouTubeClientHelper.fetchRecommended(item.id, new YouTubeClientHelper.ListCallback() {
                         @Override
                         public void onResult(List<YouTubeClientHelper.YtItem> items, String statusMsg) {
@@ -644,7 +643,7 @@ public final class PanelController {
                     tttBoard[idx] = 'X';
                     if (checkTttWinner() == 'X') {
                         tttOver = true;
-                        tttStatusText = "You Win! 🎉";
+                        tttStatusText = "You Win";
                     } else {
                         int[] empty = new int[9];
                         int ec = 0;
@@ -694,9 +693,9 @@ public final class PanelController {
                         guessTarget = random.nextInt(100) + 1;
                         guessTries = 0;
                     } else if (val < guessTarget) {
-                        guessHint = "Too LOW ↑ (Tries: " + guessTries + ")";
+                        guessHint = "Higher (Tries: " + guessTries + ")";
                     } else {
-                        guessHint = "Too HIGH ↓ (Tries: " + guessTries + ")";
+                        guessHint = "Lower (Tries: " + guessTries + ")";
                     }
                 } catch (Exception e) {
                     guessHint = "Enter a valid number 1–100";
@@ -710,14 +709,14 @@ public final class PanelController {
         LinearLayout rCard = makeCard();
         addTitle(rCard, "Reaction Speed Test");
         addBody(rCard, reactText);
-        String rLabel = reactState == 0 ? "Start Test" : (reactState == 1 ? "Wait for Green..." : "TAP NOW! 🟢");
+        String rLabel = reactState == 0 ? "Start" : (reactState == 1 ? "Wait..." : "TAP NOW");
         String rBg = reactState == 2 ? "#16A34A" : "#2563EB";
         rCard.addView(makeActionBtn(rLabel, rBg, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (reactState == 0) {
                     reactState = 1;
-                    reactText = "Hold steady...";
+                    reactText = "Ready...";
                     render(SystemStatsHelper.collect(context));
                     gameHandler.postDelayed(new Runnable() {
                         @Override
@@ -725,19 +724,19 @@ public final class PanelController {
                             if (reactState == 1) {
                                 reactState = 2;
                                 reactStartMs = SystemClock.elapsedRealtime();
-                                reactText = "GO! Tap immediately!";
+                                reactText = "GO";
                                 render(SystemStatsHelper.collect(context));
                             }
                         }
                     }, 1200 + random.nextInt(1800));
                 } else if (reactState == 1) {
                     reactState = 0;
-                    reactText = "Too early! Try again.";
+                    reactText = "Too early";
                     render(SystemStatsHelper.collect(context));
                 } else {
                     long ms = SystemClock.elapsedRealtime() - reactStartMs;
                     reactState = 0;
-                    reactText = "Reaction Time: " + ms + " ms ⚡";
+                    reactText = ms + " ms";
                     render(SystemStatsHelper.collect(context));
                 }
             }
@@ -832,6 +831,13 @@ public final class PanelController {
         tv.setTextColor(Color.parseColor("#9CA3AF"));
         tv.setPadding(0, dp(3), 0, dp(4));
         parent.addView(tv);
+    }
+
+    private Button makeIconActionBtn(int iconRes, String label, String hexBg, View.OnClickListener listener) {
+        Button b = makeActionBtn(label, hexBg, listener);
+        b.setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0);
+        b.setCompoundDrawablePadding(dp(5));
+        return b;
     }
 
     private Button makeActionBtn(String label, String hexBg, View.OnClickListener listener) {
