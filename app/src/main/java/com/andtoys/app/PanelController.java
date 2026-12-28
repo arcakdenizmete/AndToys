@@ -30,6 +30,7 @@ public final class PanelController {
     private final LinearLayout pageContainer;
     private final ToastCallback toastCallback;
     private int currentTab = 0;
+    private boolean showSystemApps = false;
 
     public PanelController(Context context, LinearLayout tabBar, LinearLayout pageContainer, ToastCallback toastCallback) {
         this.context = context;
@@ -93,14 +94,19 @@ public final class PanelController {
                 renderHealth(st);
                 break;
             default:
-                renderTweaks();
+                renderTweaks(st);
                 break;
         }
     }
 
     private void renderHome(SystemStatsHelper.DeviceStats st) {
+        LinearLayout scoreCard = makeCard();
+        addTitle(scoreCard, "Performance & Health Score: " + st.healthScore + " / 100");
+        addBody(scoreCard, "Network: " + st.networkType + " · Thermal: " + st.thermalStatus);
+        pageContainer.addView(scoreCard);
+
         addMetricCard("Memory (RAM)",
-                st.ramPercent + "%",
+                st.ramPercent + "%" + (st.lowMemory ? " (Low)" : ""),
                 String.format(Locale.US, "%.1f / %.1f GB used", st.ramUsedGb, st.ramTotalGb),
                 st.ramPercent);
         addMetricCard("Internal Storage",
@@ -109,12 +115,14 @@ public final class PanelController {
                 st.storagePercent);
         addMetricCard("Battery",
                 st.batteryPercent + "%" + (st.batteryCharging ? " ⚡" : ""),
-                String.format(Locale.US, "%.1f°C · Health: %s", st.batteryTempC, st.batteryHealth),
+                String.format(Locale.US, "%.1f°C · %dmV · Health: %s",
+                        st.batteryTempC, st.batteryVoltageMv, st.batteryHealth),
                 st.batteryPercent);
 
         LinearLayout info = makeCard();
-        addTitle(info, "Device Overview");
+        addTitle(info, "Hardware & OS Overview");
         addBody(info, "Model: " + st.deviceModel
+                + "\nSoC / Board: " + st.hardwareSoc
                 + "\nOS: " + st.androidVersion
                 + "\nCPU Cores: " + st.cpuCores
                 + "\nUptime: " + st.uptime);
@@ -122,10 +130,28 @@ public final class PanelController {
     }
 
     private void renderApps() {
-        List<SystemStatsHelper.AppItem> apps = SystemStatsHelper.listInstalledApps(context, false);
+        List<SystemStatsHelper.AppItem> apps = SystemStatsHelper.listInstalledApps(context, showSystemApps);
         LinearLayout header = makeCard();
-        addTitle(header, "User Apps (" + apps.size() + ")");
-        addBody(header, "Tap Launch to open or Info to manage/uninstall.");
+        addTitle(header, (showSystemApps ? "System / Bloatware Apps (" : "User Apps (") + apps.size() + ")");
+        addBody(header, "Switch between User & System apps, launch, inspect, or uninstall.");
+
+        LinearLayout filterRow = new LinearLayout(context);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        filterRow.addView(makeActionBtn("User Apps", showSystemApps ? "#232736" : "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSystemApps = false;
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        filterRow.addView(makeActionBtn("System Apps", showSystemApps ? "#2563EB" : "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSystemApps = true;
+                render(SystemStatsHelper.collect(context));
+            }
+        }));
+        header.addView(filterRow);
         pageContainer.addView(header);
 
         int limit = Math.min(apps.size(), 25);
@@ -137,9 +163,9 @@ public final class PanelController {
 
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(0, dp(6), 0, 0);
+            row.setPadding(0, dp(4), 0, 0);
 
-            Button launchBtn = makeActionBtn("Launch", "#2563EB", new View.OnClickListener() {
+            row.addView(makeActionBtn("Launch", "#2563EB", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Intent launch = context.getPackageManager().getLaunchIntentForPackage(app.packageName);
@@ -150,8 +176,8 @@ public final class PanelController {
                         toastCallback.onToast("No launcher activity for " + app.label);
                     }
                 }
-            });
-            Button infoBtn = makeActionBtn("App Info", "#232736", new View.OnClickListener() {
+            }));
+            row.addView(makeActionBtn("Info", "#232736", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -159,21 +185,32 @@ public final class PanelController {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(intent);
                 }
-            });
-            row.addView(launchBtn);
-            row.addView(infoBtn);
+            }));
+            if (!app.isSystem) {
+                row.addView(makeActionBtn("Uninstall", "#B91C1C", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Intent del = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.packageName));
+                        del.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        context.startActivity(del);
+                    }
+                }));
+            }
             card.addView(row);
             pageContainer.addView(card);
         }
     }
 
     private void renderServices() {
-        addShortcutCard("Background & Running Apps",
-                "Manage installed apps and background activity limits",
-                "Open Apps Settings", Settings.ACTION_APPLICATION_SETTINGS);
-        addShortcutCard("Battery Optimization",
-                "Control which background services ignore Doze mode",
+        addShortcutCard("Running & Background Apps",
+                "Inspect installed apps, force stop, and restrict background usage",
+                "Open Apps Manager", Settings.ACTION_APPLICATION_SETTINGS);
+        addShortcutCard("Battery Optimization (Doze)",
+                "Control which background services stay awake or sleep in Doze",
                 "Open Battery Optimization", Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+        addShortcutCard("Usage Access Services",
+                "Review apps monitoring system usage statistics",
+                "Open Usage Access", Settings.ACTION_USAGE_ACCESS_SETTINGS);
         addShortcutCard("Accessibility Services",
                 "Inspect active system accessibility services",
                 "Open Accessibility", Settings.ACTION_ACCESSIBILITY_SETTINGS);
@@ -184,9 +221,9 @@ public final class PanelController {
 
     private void renderBoost(SystemStatsHelper.DeviceStats st) {
         LinearLayout animCard = makeCard();
-        addTitle(animCard, "Animation Scales");
+        addTitle(animCard, "UI Animations & Input Latency");
         addBody(animCard, String.format(Locale.US,
-                "Window: %.1fx · Transition: %.1fx · Animator: %.1fx\nReduce to 0.5x in Developer Options for snappier UI.",
+                "Window: %.1fx · Transition: %.1fx · Animator: %.1fx\nSet to 0.5x or Off in Developer Options for faster response.",
                 st.windowAnimScale, st.transitionAnimScale, st.animatorScale));
         animCard.addView(makeActionBtn("Open Developer Options", "#2563EB", new View.OnClickListener() {
             @Override
@@ -197,12 +234,13 @@ public final class PanelController {
         pageContainer.addView(animCard);
 
         LinearLayout memCard = makeCard();
-        addTitle(memCard, "Power & Memory Boost");
+        addTitle(memCard, "Performance, Power & Memory Boost");
         addBody(memCard, "Battery Saver: " + (st.powerSaveMode ? "Active" : "Off")
-                + "\nFree up AndToys runtime memory & open Battery Saver settings.");
+                + " · Low RAM State: " + (st.lowMemory ? "Yes" : "No")
+                + "\nTrigger runtime memory trim or adjust power plan.");
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(6), 0, 0);
+        row.setPadding(0, dp(4), 0, 0);
         row.addView(makeActionBtn("Trim Memory", "#2563EB", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -222,51 +260,82 @@ public final class PanelController {
 
     private void renderHealth(SystemStatsHelper.DeviceStats st) {
         LinearLayout diag = makeCard();
-        addTitle(diag, "Thermal & Battery Diagnostics");
+        addTitle(diag, "Thermal, Battery & Network Diagnostics");
         addBody(diag, String.format(Locale.US,
-                "Thermal Status: %s\nBattery Temp: %.1f°C\nBattery Health: %s",
-                st.thermalStatus, st.batteryTempC, st.batteryHealth));
+                "Thermal Status: %s\nBattery Temp: %.1f°C · Voltage: %dmV\nBattery Health: %s\nActive Network: %s",
+                st.thermalStatus, st.batteryTempC, st.batteryVoltageMv, st.batteryHealth, st.networkType));
         pageContainer.addView(diag);
 
         LinearLayout clean = makeCard();
-        addTitle(clean, "Cache & Storage Health");
-        addBody(clean, "Clear AndToys cache or open Android Storage Manager.");
+        addTitle(clean, "Junk Cleaner, Storage & Updates");
+        addBody(clean, "Clear AndToys cache, inspect Android Storage Manager, or check system updates.");
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(6), 0, 0);
-        row.addView(makeActionBtn("Clear App Cache", "#B91C1C", new View.OnClickListener() {
+        row.setPadding(0, dp(4), 0, 0);
+        row.addView(makeActionBtn("Clear Cache", "#B91C1C", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 long freed = SystemStatsHelper.clearAppOwnCache(context);
                 toastCallback.onToast("Cleared " + (freed / 1024L) + " KB of cache");
             }
         }));
-        row.addView(makeActionBtn("Storage Settings", "#232736", new View.OnClickListener() {
+        row.addView(makeActionBtn("Storage", "#232736", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+            }
+        }));
+        row.addView(makeActionBtn("Updates", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSettings("android.settings.SYSTEM_UPDATE_SETTINGS");
             }
         }));
         clean.addView(row);
         pageContainer.addView(clean);
     }
 
-    private void renderTweaks() {
-        addShortcutCard("Display & Dark Theme",
-                "Switch dark mode, refresh rate, and screen timeout",
-                "Open Display Settings", Settings.ACTION_DISPLAY_SETTINGS);
-        addShortcutCard("Network & Private DNS",
-                "Configure Private DNS (DoT) and network preferences",
+    private void renderTweaks(final SystemStatsHelper.DeviceStats st) {
+        LinearLayout uiCard = makeCard();
+        addTitle(uiCard, "Display & UI Status");
+        addBody(uiCard, "Screen Timeout: " + st.screenTimeoutSec + "s · Auto-Rotate: " + (st.autoRotate ? "On" : "Off"));
+        uiCard.addView(makeActionBtn("Open Display Settings", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSettings(Settings.ACTION_DISPLAY_SETTINGS);
+            }
+        }));
+        pageContainer.addView(uiCard);
+
+        addShortcutCard("Network & Private DNS (DoT)",
+                "Configure Private DNS and wireless preferences",
                 "Open Network Settings", Settings.ACTION_WIRELESS_SETTINGS);
-        addShortcutCard("Privacy & Permissions",
-                "Review camera, microphone, and location permissions",
-                "Open Privacy Settings",
+        addShortcutCard("Privacy, Telemetry & Permissions",
+                "Review camera, microphone, location & diagnostics permissions",
+                "Open Privacy Dashboard",
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                         ? Settings.ACTION_PRIVACY_SETTINGS
                         : Settings.ACTION_SECURITY_SETTINGS);
-        addShortcutCard("System & Developer Tweaks",
-                "USB Debugging, GPU rendering, and system controls",
-                "Open System Settings", Settings.ACTION_SETTINGS);
+
+        LinearLayout profCard = makeCard();
+        addTitle(profCard, "Configuration Profile (Wintoys Mode)");
+        addBody(profCard, "Export or inspect your current AndToys device configuration snapshot.");
+        LinearLayout prow = new LinearLayout(context);
+        prow.setOrientation(LinearLayout.HORIZONTAL);
+        prow.addView(makeActionBtn("Export Profile", "#2563EB", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toastCallback.onToast(SystemStatsHelper.exportProfile(context, st));
+            }
+        }));
+        prow.addView(makeActionBtn("Inspect Profile", "#232736", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toastCallback.onToast(SystemStatsHelper.inspectSavedProfile(context));
+            }
+        }));
+        profCard.addView(prow);
+        pageContainer.addView(profCard);
     }
 
     private void addMetricCard(String title, String value, String sub, int progress) {
@@ -349,10 +418,10 @@ public final class PanelController {
         b.setTextColor(Color.WHITE);
         b.setBackgroundColor(Color.parseColor(hexBg));
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(12), dp(4), dp(12), dp(4));
+        b.setPadding(dp(10), dp(4), dp(10), dp(4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
-        lp.setMarginEnd(dp(8));
+        lp.setMarginEnd(dp(6));
         lp.topMargin = dp(4);
         b.setLayoutParams(lp);
         b.setOnClickListener(listener);
