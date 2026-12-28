@@ -111,7 +111,7 @@ public final class YouTubeClientHelper {
             cb.onStatus("Enter a YouTube URL, Video ID, or song/video name");
             return;
         }
-        cb.onStatus("yt-dlp resolving " + (audioOnly ? "music ♫" : "video ▶") + "...");
+        cb.onStatus("Loading " + (audioOnly ? "audio" : "video") + "...");
         final Handler main = new Handler(Looper.getMainLooper());
 
         new Thread(new Runnable() {
@@ -177,7 +177,7 @@ public final class YouTubeClientHelper {
                             player.putExtra(VideoPlayerActivity.EXTRA_TITLE, finalTitle);
                             player.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             context.startActivity(player);
-                            cb.onStatus("Playing video ▶ " + finalTitle);
+                            cb.onStatus("Playing: " + finalTitle);
                         }
                     }
                 });
@@ -198,7 +198,7 @@ public final class YouTubeClientHelper {
                 @Override
                 public void onPrepared(MediaPlayer player) {
                     player.start();
-                    cb.onStatus("♫ Playing: " + title);
+                    cb.onStatus("Playing: " + title);
                 }
             });
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
