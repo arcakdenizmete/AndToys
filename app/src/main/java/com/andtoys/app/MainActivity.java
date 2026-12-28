@@ -71,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         boolean granted = Settings.canDrawOverlays(this);
-        tvPermissionStatus.setText("Overlay permission: " + (granted ? "Granted ✓" : "Required"));
+        tvPermissionStatus.setText("Overlay: " + (granted ? "Granted" : "Required"));
 
         SystemStatsHelper.DeviceStats st = SystemStatsHelper.collect(this);
         tvDeviceSummary.setText(String.format(Locale.US,
