@@ -14,6 +14,9 @@
 4. **Boost** — Inspect Window/Transition/Animator animation scales, Low RAM state, Battery Saver status, trigger runtime Memory Trim, and open Developer Options.
 5. **Health** — Thermal & Battery Voltage/Health diagnostics, Network status, App Cache Cleaner, Storage Manager, and **System Update Check**.
 6. **Tweaks** — Display & Screen Timeout/Auto-Rotate status, Private DNS (DoT), Privacy Dashboard, and **Configuration Profile Export / Inspect**.
+7. **Editor** — Built-in text file editor (Open / Edit / Save).
+8. **Media & YouTube** — Device media volume controls (`AudioManager`: Vol-, Vol+, Mute) + **YouTube ANDROID InnerTube Client Emulator** (`YouTubeClientHelper.java`) to **Watch Video** or **Play Audio Only** directly via `MediaPlayer`.
+9. **Games** — Built-in mini-games: **Tic-Tac-Toe (XOX vs CPU)**, **Number Guess (1–100)**, and **Reaction Speed Test**.
 
 ## Build
 Open in Android Studio (JDK 17, Android SDK 34) or build via Gradle:
