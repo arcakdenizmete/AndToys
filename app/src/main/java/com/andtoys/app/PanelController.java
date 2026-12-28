@@ -462,9 +462,9 @@ public final class PanelController {
         pageContainer.addView(volCard);
 
         LinearLayout ytCard = makeCard();
-        addTitle(ytCard, "YouTube Client Emulator (ANDROID InnerTube)");
-        addBody(ytCard, "Paste a YouTube URL or Video ID to watch video or stream audio only.");
-        final EditText etYt = makeInput("", "YouTube URL or Video ID (e.g. dQw4w9WgXcQ)");
+        addTitle(ytCard, "YouTube Player (Real yt-dlp + ANDROID Client)");
+        addBody(ytCard, "Enter a YouTube URL, Video ID, or song/video name to watch or listen.");
+        final EditText etYt = makeInput("", "URL, Video ID, or search (e.g. lofi hip hop)");
         ytCard.addView(etYt);
 
         LinearLayout yrow = new LinearLayout(context);
